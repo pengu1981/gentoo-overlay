@@ -134,23 +134,22 @@ src_configure() {
 	local mycmakeargs=(
 		-Donnxruntime_BUILD_SHARED_LIB=on
 		-Donnxruntime_USE_TELEMETRY=OFF
-
-    		-Donnxruntime_PREFER_SYSTEM_LIB=OFF
-   		-DFETCHCONTENT_TRY_FIND_PACKAGE_MODE=NEVER
-   		-DCMAKE_DISABLE_FIND_PACKAGE_re2=TRUE
-   		-DCMAKE_DISABLE_FIND_PACKAGE_Protobuf=TRUE
-		-DONNX_BUILD_SHARED_LIBS=OFF
-   		-DCMAKE_CXX_VISIBILITY_PRESET=default
-
-
+      	        -DBUILD_SHARED_LIBS=OFF
+                -DONNX_BUILD_SHARED_LIBS=OFF
+       	        -DONNX_USE_LITE_PROTO=OFF
+                -Donnxruntime_USE_FULL_PROTOBUF=ON
+                -Donnxruntime_PREFER_SYSTEM_LIB=OFF
+                -DFETCHCONTENT_TRY_FIND_PACKAGE_MODE=NEVER
+                -DCMAKE_DISABLE_FIND_PACKAGE_absl=TRUE
+                -DCMAKE_DISABLE_FIND_PACKAGE_re2=TRUE
+                -DCMAKE_DISABLE_FIND_PACKAGE_Protobuf=TRUE
+                -DCMAKE_CXX_VISIBILITY_PRESET=default
 		-Donnxruntime_BUILD_UNIT_TESTS=$(usex test)
 		-Donnxruntime_ENABLE_PYTHON=$(usex python)
 
 		# This is required until a newer version of Eigen3 comes out
 		-DFETCHCONTENT_SOURCE_DIR_EIGEN3="${WORKDIR}/eigen-${EIGEN_COMMIT}"
 
-		# This makes it possible for `find_path` to find the `onnx-ml.proto` file
-		-DCMAKE_INCLUDE_PATH="$(python_get_sitedir)"
 
 		-Wno-dev
 	)
