@@ -175,7 +175,6 @@ src_configure() {
 	append-cxxflags -Wno-free-nonheap-object
 
 	local mycmakeargs=(
-		-DBUILD_TESTING=$(usex test ON OFF)
 		-DCMAKE_CXX_STANDARD=17
 		-DCMAKE_SKIP_RPATH=YES
 		-DENABLE_CLANG_FORMAT=OFF
