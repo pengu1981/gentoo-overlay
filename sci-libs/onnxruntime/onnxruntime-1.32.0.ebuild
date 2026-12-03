@@ -135,10 +135,16 @@ src_configure() {
 		-Donnxruntime_BUILD_SHARED_LIB=on
 		-Donnxruntime_USE_TELEMETRY=OFF
 
+    		-Donnxruntime_PREFER_SYSTEM_LIB=OFF
+   		-DFETCHCONTENT_TRY_FIND_PACKAGE_MODE=NEVER
+   		-DCMAKE_DISABLE_FIND_PACKAGE_re2=TRUE
+   		-DCMAKE_DISABLE_FIND_PACKAGE_Protobuf=TRUE
+		-DONNX_BUILD_SHARED_LIBS=OFF
+   		-DCMAKE_CXX_VISIBILITY_PRESET=default
+
+
 		-Donnxruntime_BUILD_UNIT_TESTS=$(usex test)
 		-Donnxruntime_ENABLE_PYTHON=$(usex python)
-
-		-DFETCHCONTENT_TRY_FIND_PACKAGE_MODE=NEVER
 
 		# This is required until a newer version of Eigen3 comes out
 		-DFETCHCONTENT_SOURCE_DIR_EIGEN3="${WORKDIR}/eigen-${EIGEN_COMMIT}"
