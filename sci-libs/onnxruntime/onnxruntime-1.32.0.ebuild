@@ -127,6 +127,16 @@ python_check_deps() {
 	python_has_version "sci-ml/onnx[${PYTHON_USEDEP}]"
 }
 
+
+src_prepare() {
+	cmake_src_prepare
+
+	sed -i 's/MAP_IMPORTED_CONFIG_RELWITHDEBINFO Release/MAP_IMPORTED_CONFIG_RELWITHDEBINFO RelWithDebInfo/g' \
+		cmake/onnxruntime_providers_openvino.cmake || die
+}
+
+
+
 src_configure() {
 	# Python is used at build time unconditionally
 	python_setup
@@ -146,6 +156,10 @@ src_configure() {
                 -DCMAKE_CXX_VISIBILITY_PRESET=default
 		-Donnxruntime_BUILD_UNIT_TESTS=$(usex test)
 		-Donnxruntime_ENABLE_PYTHON=$(usex python)
+		-Donnxruntime_USE_OPENVINO=ON
+		-Donnxruntime_USE_OPENVINO_GPU=ON
+		-Donnxruntime_USE_OPENVINO_CPU=ON
+		-DOpenVINO_DIR="${ESYSROOT}/usr/$(get_libdir)/cmake/openvino"
 
 		# This is required until a newer version of Eigen3 comes out
 		-DFETCHCONTENT_SOURCE_DIR_EIGEN3="${WORKDIR}/eigen-${EIGEN_COMMIT}"

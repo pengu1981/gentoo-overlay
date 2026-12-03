@@ -217,8 +217,14 @@ src_configure() {
 	cmake_src_configure
 }
 
+
+
+
 src_install() {
 	cmake_src_install
 
-	use python && python_optimize
+	use python && python_optimize "${ED}/usr/$(get_libdir)/${EPYTHON}/site-packages"
+
+	sed -i '/MAP_IMPORTED_CONFIG_RELWITHDEBINFO RELEASE/d' \
+		"${ED}/usr/$(get_libdir)/cmake/openvino/OpenVINOConfig.cmake" || die
 }
