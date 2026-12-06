@@ -16,7 +16,7 @@ S="${WORKDIR}/desktop-${PV/_/-}"
 LICENSE="CC-BY-3.0 GPL-2"
 SLOT="0"
 KEYWORDS="~amd64 ~arm64 ~ppc64 ~x86"
-IUSE="dolphin nautilus test webengine"
+IUSE="dolphin nautilus test"
 RESTRICT="!test? ( test )"
 
 RDEPEND="
@@ -40,7 +40,7 @@ RDEPEND="
 		kde-frameworks/kio:6
 	)
 	nautilus? ( dev-python/nautilus-python )
-	webengine? ( dev-qt/qtwebengine:6[widgets] )
+	
 "
 DEPEND="
 	${RDEPEND}
@@ -57,6 +57,12 @@ BDEPEND="
 	dev-qt/qttools:6[linguist]
 	dolphin? ( >=kde-frameworks/extra-cmake-modules-5.106.0 )
 "
+
+
+PATCHES=(
+	"${FILESDIR}/${P}-fix-qfileinfo-include.patch"
+)
+
 
 src_prepare() {
 	# Keep tests in ${T}
@@ -76,7 +82,6 @@ src_configure() {
 		-DPLUGINDIR=$(qt6_get_plugindir)
 		-DCMAKE_INSTALL_DOCDIR=/usr/share/doc/${PF}
 		-DBUILD_UPDATER=OFF
-		-DBUILD_WITH_WEBENGINE=$(usex webengine)
 		-DBUILD_SHELL_INTEGRATION_DOLPHIN=$(usex dolphin)
 		-DBUILD_SHELL_INTEGRATION_NAUTILUS=$(usex nautilus)
 		-DBUILD_TESTING=$(usex test)
