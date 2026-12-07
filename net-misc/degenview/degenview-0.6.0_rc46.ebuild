@@ -761,6 +761,10 @@ src_install() {
 		dobin "$(cargo_target_dir)/degenview"
 	fi
 
-	
-	make_desktop_entry degenview "DegenView" utilities-terminal "Office;Finance;"
+
+newicon -s scalable assets/brand/DegenView-Icon.svg degenview.svg
+newicon -s 512 assets/brand/DegenView-512-rounded.png degenview.png
+
+make_desktop_entry degenview "DegenView" degenview "Office;Finance;"
+
 }
