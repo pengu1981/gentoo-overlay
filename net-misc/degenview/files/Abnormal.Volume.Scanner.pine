@@ -1,0 +1,82 @@
+//@version=6
+indicator("Abnormal Volume Scanner (DegenView v6)", overlay=false, max_lines_count=500, precision=0, format=format.volume)
+
+// Inputs
+growingColor = input.color(defval=color.rgb(127, 255, 189, 25), title="Growing Volume Color", group="Volume Personalization")
+fallingColor = input.color(defval=color.rgb(254, 87, 101, 25), title="Falling Volume Color", group="Volume Personalization")
+neutralColor = input.color(defval=color.rgb(255, 255, 255, 25), title="Neutral Volume Color", group="Volume Personalization")
+prevVolBar = input.bool(defval=false, title="Color based On Previous Volume", tooltip="Base volume color off the previous volume bar instead of OHLC values", group="Volume Personalization")
+
+volMA = input.bool(defval=false, title="Enable Volume Moving Average", group="Volume Moving Average")
+volMAColor = input.color(defval=color.rgb(255, 255, 255), title="Moving Average Color", group="Volume Moving Average")
+volMALength = input.int(defval=20, minval=1, title="Moving Average Length", group="Volume Moving Average")
+
+abnormalVolSpike = input.bool(defval=true, title="Enable Abnormal Volume Spike", group="Abnormal Volume")
+abnormalVolLoss = input.bool(defval=true, title="Enable Abnormal Volume Loss", group="Abnormal Volume")
+plotabnormalVolSpikeShape = input.bool(defval=false, title="Plot Shapes On Abnormal", tooltip="Plots a shape on any abnormal volume bars", group="Abnormal Volume")
+abnormalVolSpikeColor = input.color(defval=color.rgb(0, 136, 255, 25), title="Abnormal High Volume Color", group="Abnormal Volume")
+abnormalVolLossColor = input.color(defval=color.rgb(255, 0, 204, 25), title="Abnormal Low Volume Color", group="Abnormal Volume")
+abnormalVolSpikeCandles = input.int(defval=3, minval=1, title="Tracked Candles", group="Abnormal Volume")
+abnormalVolSpikeMultiplier = input.float(defval=0.4, minval=0, title="Abnormal Volume Multiplier", group="Abnormal Volume")
+
+increasingVolume = input.bool(defval=true, title="Enable Increasing Volume", group="Increasing/Decreasing Volume")
+IVColor = input.color(defval=color.rgb(90, 255, 170, 25), title="Increasing Volume Line Color", group="Increasing/Decreasing Volume")
+decreasingVolume = input.bool(defval=true, title="Enable Decreasing Volume", group="Increasing/Decreasing Volume")
+DVColor = input.color(defval=color.rgb(242, 54, 70, 25), title="Decreasing Volume Line Color", group="Increasing/Decreasing Volume")
+consecutiveCandlesLimit = input.int(defval=3, minval=1, title="Consecutive Candle Requirement", group="Increasing/Decreasing Volume") - 1
+minVolChange = input.float(defval=0.05, minval=0.01, title="Minimum Volume Change", group="Increasing/Decreasing Volume")
+maxVolChange = input.float(defval=0.3, minval=0.01, title="Maximum Volume Change", group="Increasing/Decreasing Volume")
+
+// Variables
+greenCandle = open < close
+redCandle = open > close
+neutralCandle = open == close
+color candleColor = na
+AVSVolReq = ta.sma(volume, abnormalVolSpikeCandles) * (1 + abnormalVolSpikeMultiplier)
+AVLVolReq = ta.sma(volume, abnormalVolSpikeCandles) * (1 - abnormalVolSpikeMultiplier)
+var line mostRecentDVLine = na
+var line mostRecentIVLine = na
+greenVol = (greenCandle and not prevVolBar) or (volume[1] < volume and prevVolBar)
+redVol = (redCandle and not prevVolBar) or (volume[1] > volume and prevVolBar)
+neutralVol = (neutralCandle and not prevVolBar) or (volume[1] == volume and prevVolBar)
+volSpike = volume > AVSVolReq
+volLoss = volume < AVLVolReq
+
+// Assign colors
+if greenVol
+    candleColor := growingColor
+if redVol
+    candleColor := fallingColor
+if neutralVol
+    candleColor := neutralColor
+if volSpike and abnormalVolSpike and not plotabnormalVolSpikeShape
+    candleColor := abnormalVolSpikeColor
+if volLoss and abnormalVolLoss and not plotabnormalVolSpikeShape
+    candleColor := abnormalVolLossColor
+
+// Detect decreasing/increasing volume (mit sicherer Obergrenze statt 'while true')
+DVStartIndex = 1
+IVStartIndex = 1
+maxLookback = math.min(bar_index, 100)
+
+while DVStartIndex <= maxLookback
+    if volume[DVStartIndex] > volume[DVStartIndex - 1] and volume[DVStartIndex] * (1 - minVolChange) >= volume[DVStartIndex - 1] and volume[DVStartIndex] * (1 - maxVolChange) <= volume[DVStartIndex - 1]
+        DVStartIndex += 1
+    else
+        break
+
+while IVStartIndex <= maxLookback
+    if volume[IVStartIndex] < volume[IVStartIndex - 1] and volume[IVStartIndex] * (1 + minVolChange) <= volume[IVStartIndex - 1] and volume[IVStartIndex] * (1 + maxVolChange) >= volume[IVStartIndex - 1]
+        IVStartIndex += 1
+    else
+        break
+
+DVStartIndex -= 1
+IVStartIndex -= 1
+
+// Plotting
+float volSMA = ta.sma(volume, volMALength)
+plot(volume, title="Volume", color=candleColor, style=plot.style_columns, precision=0, editable=false)
+plotshape(volume > AVSVolReq and plotabnormalVolSpikeShape, title="Abnormal Volume Shape", style=shape.circle, location=location.bottom)
+plot(volMA ? volSMA : na, title="Volume MA", color=volMAColor, style=plot.style_line, editable=false)
+

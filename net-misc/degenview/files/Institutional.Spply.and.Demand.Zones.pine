@@ -1,0 +1,150 @@
+//@version=6
+indicator("Institutional Supply & Demand Zones (DegenView v6)", overlay=true, max_boxes_count=500)
+
+// Inputs & Settings (Zone scale, extension, colors, text options, and timeframe toggles 30m to 1W)
+candleDifferenceScale = input.float(defval=1.8, minval=1, title="Zone Difference Scale", group="Zone Settings")
+zoneOffset = input.int(defval=15, minval=0, title="Zone Extension", group="Display Settings")
+displayLowerTFZones = input.bool(false, title="Display Lower Timeframe Zones", group="Display Settings")
+
+supplyEnable = input.bool(true, title="Enable Supply Zones", group="Zone Personalization")
+supplyColor = input.color(defval=color.rgb(242, 54, 69, 85), title="Supply Background Color", group="Zone Personalization")
+supplyBorderColor = input.color(defval=color.rgb(209, 212, 220, 70), title="Supply Border Color", group="Zone Personalization")
+
+demandEnable = input.bool(true, title="Enable Demand Zones", group="Zone Personalization")
+demandColor = input.color(defval=color.rgb(76, 175, 80, 85), title="Demand Background Color", group="Zone Personalization")
+demandBorderColor = input.color(defval=color.rgb(209, 212, 220, 70), title="Demand Border Color", group="Zone Personalization")
+
+textEnable = input.bool(true, title="Display Text", group="Text Settings")
+displayHL = input.bool(false, title="Display High/Low", group="Text Settings")
+textColor = input.color(defval=color.rgb(255, 255, 255), title="Text Color", group="Text Settings")
+textSizeInput = input.string("Small", title="Text Size", options=["Auto", "Tiny", "Small", "Normal", "Large", "Huge"], group="Text Settings")
+halignInput = input.string("Right", title="Horizontal Alignment", options=["Left", "Center", "Right"], group="Text Settings")
+supplyValignInput = input.string("Bottom", title="Vertical Alignment (Supply)", options=["Top", "Center", "Bottom"], group="Text Settings")
+demandValignInput = input.string("Top", title="Vertical Alignment (Demand)", options=["Top", "Center", "Bottom"], group="Text Settings")
+
+display30m = input.bool(true, title="Show 30m Zones", group="Timeframe Options")
+display45m = input.bool(true, title="Show 45m Zones", group="Timeframe Options")
+display1h = input.bool(true, title="Show 1h Zones", group="Timeframe Options")
+display2h = input.bool(true, title="Show 2h Zones", group="Timeframe Options")
+display3h = input.bool(true, title="Show 3h Zones", group="Timeframe Options")
+display4h = input.bool(true, title="Show 4h Zones", group="Timeframe Options")
+displayD = input.bool(false, title="Show 1D Zones", group="Timeframe Options")
+displayW = input.bool(false, title="Show 1W Zones", group="Timeframe Options")
+
+// Timeframe & Calculation Logic
+currentTimeframe = timeframe.period == "D" ? "1440" : timeframe.period == "W" ? "10080" : displayLowerTFZones ? "0" : timeframe.period
+tfMinutes = nz(str.tonumber(currentTimeframe), 15)
+momentCTD = math.round(time + (zoneOffset * 60000 * tfMinutes))
+
+// Styling Switches
+textSize = switch textSizeInput
+    "Auto" => size.auto
+    "Tiny" => size.tiny
+    "Small" => size.small
+    "Normal" => size.normal
+    "Large" => size.large
+    "Huge" => size.huge
+    => size.small
+
+halign = halignInput == "Left" ? text.align_left : halignInput == "Center" ? text.align_center : text.align_right
+supplyValign = supplyValignInput == "Top" ? text.align_top : supplyValignInput == "Center" ? text.align_center : text.align_bottom
+demandValign = demandValignInput == "Bottom" ? text.align_bottom : demandValignInput == "Center" ? text.align_center : text.align_top
+
+var box[] supply_HT = array.new_box()
+var box[] demand_HT = array.new_box()
+
+// Zone Creation Function
+createSupplyDemandZones(string tf) =>
+    open_HT = request.security(syminfo.tickerid, tf, open[1], lookahead=barmerge.lookahead_on)
+    high_HT = request.security(syminfo.tickerid, tf, high[1], lookahead=barmerge.lookahead_on)
+    low_HT = request.security(syminfo.tickerid, tf, low[1], lookahead=barmerge.lookahead_on)
+    close_HT = request.security(syminfo.tickerid, tf, close[1], lookahead=barmerge.lookahead_on)
+    momentCTD_HT = request.security(syminfo.tickerid, tf, time[2], lookahead=barmerge.lookahead_on)
+    isConfirmed_HT = request.security(syminfo.tickerid, tf, barstate.isconfirmed[1], lookahead=barmerge.lookahead_on)
+
+    timeframeFormatted = switch tf
+        "1" => "1m"
+        "3" => "3m"
+        "5" => "5m"
+        "15" => "15m"
+        "30" => "30m"
+        "45" => "45m"
+        "60" => "1h"
+        "120" => "2h"
+        "180" => "3h"
+        "240" => "4h"
+        "D" => "1D"
+        "W" => "1W"
+        => tf
+
+    redCandle_HT = close_HT < open_HT
+    greenCandle_HT = close_HT > open_HT
+    neutralCandle_HT = close_HT == open_HT
+    candleChange_HT = math.abs(close_HT - open_HT)
+
+    // Supply Zone logic
+    if ((redCandle_HT and greenCandle_HT[1]) or (redCandle_HT and neutralCandle_HT[1])) and candleChange_HT[1] > 0 and (candleChange_HT / candleChange_HT[1]) >= candleDifferenceScale and isConfirmed_HT and supplyEnable and close_HT[1] >= close_HT and open_HT[1] <= open_HT
+        topBox_HT = high_HT >= high_HT[1] ? high_HT : high_HT[1]
+        string labelTxt = timeframeFormatted
+        if displayHL
+            labelTxt := labelTxt + "\nTop: " + str.tostring(topBox_HT) + "\nBottom: " + str.tostring(open_HT[1])
+
+        box supply = box.new(left=momentCTD_HT, top=topBox_HT, right=momentCTD, bottom=open_HT[1], bgcolor=supplyColor, border_color=supplyBorderColor, xloc=xloc.bar_time)
+        if textEnable
+            box.set_text(supply, labelTxt)
+            box.set_text_size(supply, textSize)
+            box.set_text_color(supply, textColor)
+            box.set_text_halign(supply, halign)
+            box.set_text_valign(supply, supplyValign)
+        array.push(supply_HT, supply)
+
+    // Demand Zone logic
+    if ((greenCandle_HT and redCandle_HT[1]) or (greenCandle_HT and neutralCandle_HT[1])) and candleChange_HT[1] > 0 and (candleChange_HT / candleChange_HT[1]) >= candleDifferenceScale and isConfirmed_HT and demandEnable and close_HT[1] <= close_HT and open_HT[1] >= open_HT
+        bottomBox_HT = low_HT <= low_HT[1] ? low_HT : low_HT[1]
+        string labelTxt = timeframeFormatted
+        if displayHL
+            labelTxt := labelTxt + "\nTop: " + str.tostring(open_HT[1]) + "\nBottom: " + str.tostring(bottomBox_HT)
+
+        box demand = box.new(left=momentCTD_HT, top=open_HT[1], right=momentCTD, bottom=bottomBox_HT, bgcolor=demandColor, border_color=demandBorderColor, xloc=xloc.bar_time)
+        if textEnable
+            box.set_text(demand, labelTxt)
+            box.set_text_size(demand, textSize)
+            box.set_text_color(demand, textColor)
+            box.set_text_halign(demand, halign)
+            box.set_text_valign(demand, demandValign)
+        array.push(demand_HT, demand)
+
+// Timeframe Execution
+if display30m and tfMinutes <= 30
+    createSupplyDemandZones("30")
+if display45m and tfMinutes <= 45
+    createSupplyDemandZones("45")
+if display1h and tfMinutes <= 60
+    createSupplyDemandZones("60")
+if display2h and tfMinutes <= 120
+    createSupplyDemandZones("120")
+if display3h and tfMinutes <= 180
+    createSupplyDemandZones("180")
+if display4h and tfMinutes <= 240
+    createSupplyDemandZones("41") // (oder 240 im Original)
+if displayD and tfMinutes <= 1440
+    createSupplyDemandZones("D")
+if displayW and tfMinutes <= 10080
+    createSupplyDemandZones("W")
+
+// Cleanup broken zones
+for i = array.size(supply_HT) - 1 to 0
+    box currentBox = array.get(supply_HT, i)
+    if high > box.get_top(currentBox)
+        array.remove(supply_HT, i)
+        box.delete(currentBox)
+    else
+        box.set_right(currentBox, momentCTD)
+
+for i2 = array.size(demand_HT) - 1 to 0
+    box currentBox = array.get(demand_HT, i2)
+    if low < box.get_bottom(currentBox)
+        array.remove(demand_HT, i2)
+        box.delete(currentBox)
+    else
+        box.set_right(currentBox, momentCTD)
