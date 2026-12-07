@@ -1,0 +1,65 @@
+//@version=6
+indicator("Liquidity + BTC Options Levels (50k/55k)", overlay=true)
+
+// --- 1. SWING & VOLUMEN EINSTELLUNGEN ---
+swingLen = input.int(6, "Swing Lookback", minval=2)
+vpLen = input.int(100, "Volumen-Lookback", minval=20)
+maxDistPct = input.float(25.0, "Max. Linien-Abstand in % (schützt Skala)", minval=1.0)
+
+// --- 2. OPTIONS-REFERENZMARKEN ---
+showOptions = input.bool(true, "Options-Marken anzeigen")
+optLevel1 = input.float(50000.0, "Options-Level 1 (z.B. 50k)")
+optLevel2 = input.float(55000.0, "Options-Level 2 (z.B. 55k)")
+optLevel3 = input.float(65000.0, "Options-Level 3 (z.B. 65k Max Pain)")
+
+// ==========================================
+// SWING LIQUIDITY (BSL / SSL)
+// ==========================================
+ph = ta.pivothigh(high, swingLen, swingLen)
+pl = ta.pivotlow(low, swingLen, swingLen)
+
+var float lastBSL = na
+var float lastSSL = na
+
+if not na(ph)
+    lastBSL := ph
+else if high > lastBSL
+    lastBSL := na
+
+if not na(pl)
+    lastSSL := pl
+else if low < lastSSL
+    lastSSL := na
+
+showBSL = not na(lastBSL) and (math.abs(lastBSL - close) / close * 100 <= maxDistPct) ? lastBSL : na
+showSSL = not na(lastSSL) and (math.abs(close - lastSSL) / close * 100 <= maxDistPct) ? lastSSL : na
+
+plot(showBSL, "Buy-Side Liquidity (Oben)", color=color.red, style=plot.style_linebr, linewidth=2)
+plot(showSSL, "Sell-Side Liquidity (Unten)", color=color.teal, style=plot.style_linebr, linewidth=2)
+
+// ==========================================
+// HIGH-VOLUME MAGNET (POC)
+// ==========================================
+hasVolume = volume > 0
+highestVol = ta.highest(volume, vpLen)
+isNewVolSpike = hasVolume and (volume == highestVol)
+
+var float pocPrice = na
+if isNewVolSpike
+    pocPrice := close
+
+showPOC = hasVolume and not na(pocPrice) and (math.abs(pocPrice - close) / close * 100 <= maxDistPct) ? pocPrice : na
+
+plot(showPOC, "Aktives Volumen-Level", color=color.new(color.orange, 30), style=plot.style_stepline, linewidth=1)
+plot(isNewVolSpike ? showPOC : na, "Neuer Volumen-Spike", color=color.orange, style=plot.style_circles, linewidth=4)
+
+// ==========================================
+// OPTIONS-STRIKES (FESTE ZONEN)
+// ==========================================
+inRange1 = showOptions and (math.abs(optLevel1 - close) / close * 100 <= maxDistPct)
+inRange2 = showOptions and (math.abs(optLevel2 - close) / close * 100 <= maxDistPct)
+inRange3 = showOptions and (math.abs(optLevel3 - close) / close * 100 <= maxDistPct)
+
+plot(inRange1 ? optLevel1 : na, "Options Strike 50k", color=color.new(color.blue, 20), style=plot.style_circles, linewidth=2)
+plot(inRange2 ? optLevel2 : na, "Options Strike 55k", color=color.new(color.yellow, 20), style=plot.style_circles, linewidth=2)
+plot(inRange3 ? optLevel3 : na, "Options Max Pain 65k", color=color.new(color.gray, 40), style=plot.style_circles, linewidth=1)

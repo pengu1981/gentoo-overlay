@@ -1,0 +1,33 @@
+//@version=6
+indicator("Simple Liquidity Levels (DegenView Safe)", overlay=true)
+
+swingLen = input.int(10, "Swing Lookback", minval=3)
+vpLen = input.int(100, "Volumen-Lookback", minval=20)
+
+// 1. Letzte Swing-Highs & Swing-Lows (Buy-Side & Sell-Side Liquidity)
+ph = ta.pivothigh(high, swingLen, swingLen)
+pl = ta.pivotlow(low, swingLen, swingLen)
+
+var float lastBSL = na
+var float lastSSL = na
+
+if not na(ph)
+    lastBSL := ph
+else if high > lastBSL
+    lastBSL := na
+
+if not na(pl)
+    lastSSL := pl
+else if low < lastSSL
+    lastSSL := na
+
+plot(lastBSL, "Buy-Side Liquidity (BSL)", color=color.red, style=plot.style_linebr, linewidth=2)
+plot(lastSSL, "Sell-Side Liquidity (SSL)", color=color.teal, style=plot.style_linebr, linewidth=2)
+
+// 2. Preisniveau der höchsten Einzel-Volumen-Kerze (Liquidity Magnet)
+highestVol = ta.highest(volume, vpLen)
+var float pocPrice = na
+if volume == highestVol
+    pocPrice := close
+
+plot(pocPrice, "High Volume Level (POC)", color=color.orange, style=plot.style_circles, linewidth=2)
