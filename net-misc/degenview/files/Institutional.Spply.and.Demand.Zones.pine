@@ -132,19 +132,24 @@ if displayD and tfMinutes <= 1440
 if displayW and tfMinutes <= 10080
     createSupplyDemandZones("W")
 
+
 // Cleanup broken zones
-for i = array.size(supply_HT) - 1 to 0
+int i = 0
+while i < array.size(supply_HT)
     box currentBox = array.get(supply_HT, i)
     if high > box.get_top(currentBox)
         array.remove(supply_HT, i)
         box.delete(currentBox)
     else
         box.set_right(currentBox, momentCTD)
+        i += 1
 
-for i2 = array.size(demand_HT) - 1 to 0
+int i2 = 0
+while i2 < array.size(demand_HT)
     box currentBox = array.get(demand_HT, i2)
     if low < box.get_bottom(currentBox)
         array.remove(demand_HT, i2)
         box.delete(currentBox)
     else
         box.set_right(currentBox, momentCTD)
+        i2 += 1

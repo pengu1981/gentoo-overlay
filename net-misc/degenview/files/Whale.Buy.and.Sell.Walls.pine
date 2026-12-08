@@ -1,0 +1,103 @@
+//@version=6
+indicator("Whale Buy & Sell Walls (Absorption)", overlay=true, max_boxes_count=300)
+
+// --- 1. EINSTELLUNGEN FÜR ORDER-ABSORPTION ---
+enableBuyWalls = input.bool(true, "Grüne BUY WALLs (unten) anzeigen", group="Order-Absorption")
+enableSellWalls = input.bool(true, "Rote SELL WALLs (oben) anzeigen", group="Order-Absorption")
+lookbackVol = input.int(20, "Volumen-Durchschnitt (Kerzen)", minval=5, group="Order-Absorption")
+volMult = input.float(1.6, "Min. Volumen-Faktor (Whale-Spike)", minval=1.0, step=0.1, group="Order-Absorption")
+wickRatio = input.float(0.45, "Min. Lunte/Docht (0.45 = 45% der Kerze)", minval=0.1, maxval=0.9, step=0.05, group="Order-Absorption")
+zoneExtend = input.int(25, "Zonen-Verlängerung (Kerzen)", minval=5, group="Order-Absorption")
+maxDistPct = input.float(30.0, "Max. Abstand in % (schützt Skala)", minval=5.0, group="Order-Absorption")
+
+// --- 2. BEKANNTE GROSSE BITCOIN-WALLS (AUTO-FILTER NUR FÜR BTC) ---
+showMajorBtcBids = input.bool(true, "Bekannte BTC Bid/Ask-Walls (nur bei BTC)", group="Bitcoin Orderbuch & Optionen")
+bidWall1 = input.float(38000.0, "BTC Massive Kauforder-Wall (38k)", group="Bitcoin Orderbuch & Optionen")
+bidWall2 = input.float(42000.0, "BTC Zwischen-Support (42k)", group="Bitcoin Orderbuch & Optionen")
+askWall1 = input.float(50000.0, "BTC Options- & Verkaufs-Wall oben (50k)", group="Bitcoin Orderbuch & Optionen")
+
+// --- 3. FARBEN ---
+buyBgColor = input.color(color.rgb(0, 230, 118, 84), "BUY WALL Füllung", group="Farben")
+buyBorderColor = input.color(color.rgb(0, 230, 118, 35), "BUY WALL Rahmen", group="Farben")
+sellBgColor = input.color(color.rgb(255, 82, 82, 84), "SELL WALL Füllung", group="Farben")
+sellBorderColor = input.color(color.rgb(255, 82, 82, 35), "SELL WALL Rahmen", group="Farben")
+
+// ==========================================
+// ERKENNUNG VON BUY & SELL ABSORPTION
+// ==========================================
+float avgVol = ta.sma(volume, lookbackVol)
+bool isHighVol = volume > (avgVol * volMult)
+
+float totalRange = high - low
+float lowerWick = math.min(open, close) - low
+float upperWick = high - math.max(open, close)
+
+bool hasBuyRejection = totalRange > 0 and (lowerWick / totalRange) >= wickRatio
+bool hasSellRejection = totalRange > 0 and (upperWick / totalRange) >= wickRatio
+
+bool isBuyAbsorption = enableBuyWalls and barstate.isconfirmed and isHighVol and hasBuyRejection
+bool isSellAbsorption = enableSellWalls and barstate.isconfirmed and isHighVol and hasSellRejection
+
+var box[] buyWalls = array.new_box()
+var box[] sellWalls = array.new_box()
+int rightTime = math.round(time + (zoneExtend * 60000 * (timeframe.in_seconds() / 60)))
+
+// Neue grüne BUY WALL (unten) zeichnen
+if isBuyAbsorption
+    float bTop = math.min(open, close)
+    float bBottom = low
+    box newBuy = box.new(left=time, top=bTop, right=rightTime, bottom=bBottom, bgcolor=buyBgColor, border_color=buyBorderColor, xloc=xloc.bar_time)
+    box.set_text(newBuy, "BUY WALL")
+    box.set_text_color(newBuy, color.rgb(180, 255, 210))
+    box.set_text_size(newBuy, size.tiny)
+    box.set_text_halign(newBuy, text.align_right)
+    box.set_text_valign(newBuy, text.align_center)
+    array.push(buyWalls, newBuy)
+
+// Neue rote SELL WALL (oben) zeichnen
+if isSellAbsorption
+    float sTop = high
+    float sBottom = math.max(open, close)
+    box newSell = box.new(left=time, top=sTop, right=rightTime, bottom=sBottom, bgcolor=sellBgColor, border_color=sellBorderColor, xloc=xloc.bar_time)
+    box.set_text(newSell, "SELL WALL")
+    box.set_text_color(newSell, color.rgb(255, 190, 190))
+    box.set_text_size(newSell, size.tiny)
+    box.set_text_halign(newSell, text.align_right)
+    box.set_text_valign(newSell, text.align_center)
+    array.push(sellWalls, newSell)
+
+// Durchbrochene BUY WALLs löschen (Tagesschluss darunter) & aktive verlängern
+int i = 0
+while i < array.size(buyWalls)
+    box b = array.get(buyWalls, i)
+    if close < box.get_bottom(b)
+        array.remove(buyWalls, i)
+        box.delete(b)
+    else
+        box.set_right(b, rightTime)
+        i += 1
+
+// Durchbrochene SELL WALLs löschen (Tagesschluss darüber) & aktive verlängern
+int j = 0
+while j < array.size(sellWalls)
+    box s = array.get(sellWalls, j)
+    if close > box.get_top(s)
+        array.remove(sellWalls, j)
+        box.delete(s)
+    else
+        box.set_right(s, rightTime)
+        j += 1
+
+// ==========================================
+// FESTE BITCOIN ORDERBUCH- & OPTIONS-WALLS
+// ==========================================
+bool isBtcTicker = str.contains(str.upper(syminfo.ticker), "BTC")
+bool activeBtcLines = showMajorBtcBids and isBtcTicker
+
+bool inRangeBid1 = activeBtcLines and (math.abs(bidWall1 - close) / close * 100 <= maxDistPct)
+bool inRangeBid2 = activeBtcLines and (math.abs(bidWall2 - close) / close * 100 <= maxDistPct)
+bool inRangeAsk1 = activeBtcLines and (math.abs(askWall1 - close) / close * 100 <= maxDistPct)
+
+plot(inRangeBid1 ? bidWall1 : na, title="BTC Massive Kauforder-Wall (38k)", color=color.rgb(0, 230, 118), style=plot.style_linebr, linewidth=2)
+plot(inRangeBid2 ? bidWall2 : na, title="BTC Zwischen-Support (42k)", color=color.rgb(0, 188, 212), style=plot.style_circles, linewidth=1)
+plot(inRangeAsk1 ? askWall1 : na, title="BTC Options-Wall oben (50k)", color=color.rgb(255, 82, 82), style=plot.style_linebr, linewidth=2)

@@ -1,0 +1,68 @@
+//@version=6
+indicator("Whale Buy Walls & Absorption (38k Zone)", overlay=true, max_boxes_count=200)
+
+// --- 1. EINSTELLUNGEN FÜR KAUFORDER-ERKENNUNG (ABSORPTION) ---
+lookbackVol = input.int(20, "Volumen-Durchschnitt (Kerzen)", minval=5, group="Order-Absorption")
+volMult = input.float(1.6, "Min. Volumen-Faktor (Whale-Spike)", minval=1.0, step=0.1, group="Order-Absorption")
+wickRatio = input.float(0.45, "Min. Lunte unten (0.45 = 45% der Kerze)", minval=0.1, maxval=0.9, step=0.05, group="Order-Absorption")
+zoneExtend = input.int(25, "Zonen-Verlängerung (Kerzen)", minval=5, group="Order-Absorption")
+maxDistPct = input.float(30.0, "Max. Abstand in % (schützt Skala)", minval=5.0, group="Order-Absorption")
+
+// --- 2. BEKANNTE GROSSE ORDERBUCH-WALLS (MANUELL / OPTIONEN) ---
+showMajorBids = input.bool(true, "Bekannte Bid-Walls anzeigen", group="Orderbuch & Options-Walls")
+bidWall1 = input.float(38000.0, "Massive Kauforder-Wall (z.B. 38k)", group="Orderbuch & Options-Walls")
+bidWall2 = input.float(42000.0, "Zwischen-Support / Tief (z.B. 42k)", group="Orderbuch & Options-Walls")
+askWall1 = input.float(50000.0, "Options- & Verkaufs-Wall oben (z.B. 50k)", group="Orderbuch & Options-Walls")
+
+// --- 3. FARBEN ---
+wallBgColor = input.color(color.rgb(0, 230, 118, 82), "Kauforder-Zone Füllung", group="Farben")
+wallBorderColor = input.color(color.rgb(0, 230, 118, 30), "Kauforder-Zone Rahmen", group="Farben")
+
+// ==========================================
+// ERKENNUNG VON INSTITUTIONELLER ABSORPTION
+// ==========================================
+float avgVol = ta.sma(volume, lookbackVol)
+bool isHighVol = volume > (avgVol * volMult)
+
+float totalRange = high - low
+float lowerWick = math.min(open, close) - low
+bool hasStrongRejection = totalRange > 0 and (lowerWick / totalRange) >= wickRatio
+
+// Kauforder-Block erkannt: Hohes Volumen + starke untere Lunte (Kauforders fangen Abverkauf auf)
+bool isBuyAbsorption = barstate.isconfirmed and isHighVol and hasStrongRejection
+
+var box[] buyWalls = array.new_box()
+int rightTime = math.round(time + (zoneExtend * 60000 * (timeframe.in_seconds() / 60)))
+
+if isBuyAbsorption
+    float zoneTop = math.min(open, close)
+    float zoneBottom = low
+    box newWall = box.new(left=time, top=zoneTop, right=rightTime, bottom=zoneBottom, bgcolor=wallBgColor, border_color=wallBorderColor, xloc=xloc.bar_time)
+    box.set_text(newWall, "BUY WALL")
+    box.set_text_color(newWall, color.rgb(180, 255, 210))
+    box.set_text_size(newWall, size.tiny)
+    box.set_text_halign(newWall, text.align_right)
+    box.set_text_valign(newWall, text.align_center)
+    array.push(buyWalls, newWall)
+
+// Durchbrochene Kauforder-Zonen wieder entfernen & aktive verlängern
+int idx = 0
+while idx < array.size(buyWalls)
+    box b = array.get(buyWalls, idx)
+    if close < box.get_bottom(b)
+        array.remove(buyWalls, idx)
+        box.delete(b)
+    else
+        box.set_right(b, rightTime)
+        idx += 1
+
+// ==========================================
+// FESTE ORDERBUCH- & OPTIONS-WALLS
+// ==========================================
+bool inRangeBid1 = showMajorBids and (math.abs(bidWall1 - close) / close * 100 <= maxDistPct)
+bool inRangeBid2 = showMajorBids and (math.abs(bidWall2 - close) / close * 100 <= maxDistPct)
+bool inRangeAsk1 = showMajorBids and (math.abs(askWall1 - close) / close * 100 <= maxDistPct)
+
+plot(inRangeBid1 ? bidWall1 : na, title="Massive Kauforder-Wall (38k)", color=color.rgb(0, 230, 118), style=plot.style_linebr, linewidth=2)
+plot(inRangeBid2 ? bidWall2 : na, title="Zwischen-Support (42k)", color=color.rgb(0, 188, 212), style=plot.style_circles, linewidth=1)
+plot(inRangeAsk1 ? askWall1 : na, title="Options-Wall oben (50k)", color=color.rgb(255, 82, 82), style=plot.style_linebr, linewidth=2)
