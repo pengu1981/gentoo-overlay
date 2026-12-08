@@ -145,14 +145,9 @@ src_configure() {
 		-Donnxruntime_BUILD_SHARED_LIB=on
 		-Donnxruntime_USE_TELEMETRY=OFF
       	        -DBUILD_SHARED_LIBS=OFF
-                -DONNX_BUILD_SHARED_LIBS=OFF
-       	        -DONNX_USE_LITE_PROTO=OFF
+                -DONNX_USE_LITE_PROTO=OFF
                 -Donnxruntime_USE_FULL_PROTOBUF=ON
-                -Donnxruntime_PREFER_SYSTEM_LIB=OFF
                 -DFETCHCONTENT_TRY_FIND_PACKAGE_MODE=NEVER
-                -DCMAKE_DISABLE_FIND_PACKAGE_absl=TRUE
-                -DCMAKE_DISABLE_FIND_PACKAGE_re2=TRUE
-                -DCMAKE_DISABLE_FIND_PACKAGE_Protobuf=TRUE
                 -DCMAKE_CXX_VISIBILITY_PRESET=default
 		-Donnxruntime_BUILD_UNIT_TESTS=$(usex test)
 		-Donnxruntime_ENABLE_PYTHON=$(usex python)
