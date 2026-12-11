@@ -679,6 +679,8 @@ CRATES="
         zvariant_utils@4.2.0
 "
 
+RUST_MIN_VER="1.95"
+
 inherit cargo desktop xdg
 
 
