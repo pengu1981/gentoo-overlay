@@ -1,0 +1,7 @@
+--- a/src/gui/tray/asyncimageresponse.cpp
++++ b/src/gui/tray/asyncimageresponse.cpp
+@@ -1,3 +1,4 @@
++#include <QFileInfo>
+ /*
+  * SPDX-FileCopyrightText: 2022 Nextcloud GmbH and Nextcloud contributors
+  * SPDX-License-Identifier: GPL-2.0-or-later
