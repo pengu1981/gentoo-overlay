@@ -1,0 +1,17 @@
+--- a/cmake/onnxruntime.cmake
++++ b/cmake/onnxruntime.cmake
+@@ -28,7 +28,13 @@
+ file(TO_CMAKE_PATH "$ENV{ONNXRUNTIME_ROOT_DIR}" ONNXRUNTIME_ROOT_DIR)
+ message(STATUS "ONNXRUNTIME_ROOT_DIR: ${ONNXRUNTIME_ROOT_DIR}")
+ 
+-if(EXISTS "${ONNXRUNTIME_ROOT_DIR}/lib/cmake/onnxruntime")
++if(DEFINED CMAKE_INSTALL_LIBDIR AND EXISTS "${ONNXRUNTIME_ROOT_DIR}/${CMAKE_INSTALL_LIBDIR}/cmake/onnxruntime")
++  list(APPEND CMAKE_PREFIX_PATH "${ONNXRUNTIME_ROOT_DIR}/${CMAKE_INSTALL_LIBDIR}/cmake/onnxruntime")
++  find_package(onnxruntime ${OVEP_MIN_ONNXRUNTIME_VERSION} REQUIRED)
++elseif(EXISTS "${ONNXRUNTIME_ROOT_DIR}/lib64/cmake/onnxruntime")
++  list(APPEND CMAKE_PREFIX_PATH "${ONNXRUNTIME_ROOT_DIR}/lib64/cmake/onnxruntime")
++  find_package(onnxruntime ${OVEP_MIN_ONNXRUNTIME_VERSION} REQUIRED)
++elseif(EXISTS "${ONNXRUNTIME_ROOT_DIR}/lib/cmake/onnxruntime")
+   list(APPEND CMAKE_PREFIX_PATH "${ONNXRUNTIME_ROOT_DIR}/lib/cmake/onnxruntime")
+   find_package(onnxruntime ${OVEP_MIN_ONNXRUNTIME_VERSION} REQUIRED)
+ elseif(EXISTS "${ONNXRUNTIME_ROOT_DIR}/VERSION_NUMBER")
